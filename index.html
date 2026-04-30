@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<!-- saved from url=(0012)about:srcdoc -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+				
+				<meta name="viewport" content="width=device-width, initial-scale=1.0">
+				<style>
+					body {
+						background-color: white; /* Ensure the iframe has a white background */
+					}
+				</style>
+				<script>
+					var Z_CDN_WHITELIST = [
+						'cdn.jsdelivr.net',
+						'cdnjs.cloudflare.com',
+						'cdn.tailwindcss.com',
+						'unpkg.com',
+						'fonts.googleapis.com',
+						'd3js.org',
+						'cdn.babylonjs.com',
+						'html2canvas.hertzen.com',
+						'code.jquery.com',
+						'cdn.datatables.net',
+						'kit.fontawesome.com',
+						'code.createjs.com',
+						'cdn.plot.ly',
+						'fonts.gstatic.com',
+						'www.rgraph.net',
+						'api.mapbox.com',
+						'polyfill.io',
+						'cdn.quilljs.com',
+						'picsum.photos',
+						'esm.sh'
+					];
+
+					function z_isUrlInWhitelist(url) {
+						if (!url || typeof url !== 'string') {
+							return false;
+						}
+						try {
+							const urlObj = new URL(url);
+							const hostname = urlObj.hostname;
+							return Z_CDN_WHITELIST.some(domain => hostname === domain);
+						} catch (e) {
+							return false;
+						}
+					}
+
+						function z_proxyCdnUrl(url) {
+						if (!url || !url.startsWith('http')) {
+							return url;
+						}
+							if (!z_isUrlInWhitelist(url)) {
+							return url;
+						}
+						if (!url.startsWith('https://artifacts-cdn.chatglm.site/')) {
+							return 'https://artifacts-cdn.chatglm.site/' + url;
+						}
+						return url;
+					}
+					
+					// 增强版外部链接拦截 - 适合放在模板字符串中
+					document.addEventListener('click', function (ev) {
+						try {
+							const anchor = ev.target?.closest?.('a[href]') || null;
+							if (!anchor) return;
+
+							let href = anchor.getAttribute('href')?.trim() || '';
+							if (!href) return;
+
+							if (href.startsWith('javascript:')) return;
+
+							// 新需求：href="#" 的链接完全阻止跳转和任何行为
+							if (href === '#') {
+								ev.preventDefault();
+								return;
+							}
+
+							// 处理其他内部锚点（如 #about、#contact 等）
+							if (href.startsWith('#')) {
+								const rawId = href.slice(1);
+								if (!rawId) return;
+
+								const id = decodeURIComponent(rawId);
+								const target = 
+									document.getElementById(id) ||
+									document.querySelector('a[name="' + id.replace(/"/g, '\"') + '"]') ||
+									document.querySelector('[name="' + id.replace(/"/g, '\"') + '"]');
+
+								if (target && target.scrollIntoView) {
+									ev.preventDefault();
+									try {
+										history.pushState(null, '', href);
+									} catch (e) {}
+									target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+								}
+								return;
+							}
+
+							// 处理外部链接
+							let url;
+							try {
+								url = new URL(href, window.location.href);
+							} catch (e) {
+								return;
+							}
+
+							if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+							const isExternal = url.hostname !== window.location.hostname;
+
+							if (isExternal || anchor.getAttribute('target') === '_blank') {
+								ev.preventDefault();
+								window.open(url.toString(), '_blank', 'noopener,noreferrer');
+							}
+
+						} catch (e) {
+							// 出错时不阻止默认行为
+						}
+					}, true);
+
+					// 1. 暴力清除函数：从 DOM 层面抹除 onclick 属性
+					var Z_removeInlineOnclick = function () {
+						// 专门锁定 href="#" 且带有 onclick 的 a 标签
+						const targetedLinks = document.querySelectorAll('a[href="#"][onclick]');
+						for (let i = 0; i < targetedLinks.length; i++) {
+							targetedLinks[i].removeAttribute('onclick');
+							targetedLinks[i].onclick = null; // 确保 JS 层的赋值也被清理
+						}
+					};
+					// 3. 动态监测：防止页面通过异步加载重新生成带 onclick 的元素
+					var z_observer = new MutationObserver(function () {
+						Z_removeInlineOnclick();
+					});
+
+					z_observer.observe(document.documentElement, {
+						childList: true,
+						subtree: true,
+						attributes: true,
+						attributeFilter: ['onclick']
+					});
+
+					// 4. 初始化执行一次
+					Z_removeInlineOnclick();
+
+					const Z_rawCreateElement = document.createElement;
+
+					document.createElement = function (tagName, ...args) {
+						const el = Z_rawCreateElement.call(this, tagName, ...args);
+
+						if (tagName.toLowerCase() === 'script') {
+							const rawSetAttribute = el.setAttribute;
+							const rawGetAttribute = el.getAttribute;
+							let srcValue = '';
+							
+							el.setAttribute = function (name, value) {
+								if (name === 'src' && typeof value === 'string') {
+									value = z_proxyCdnUrl(value);
+									srcValue = value;
+								}
+								return rawSetAttribute.call(this, name, value);
+							};
+
+							Object.defineProperty(el, 'src', {
+								get: function() {
+									return srcValue || rawGetAttribute.call(this, 'src') || '';
+								},
+								set: function(value) {
+									if (typeof value === 'string') {
+										srcValue = z_proxyCdnUrl(value);
+										rawSetAttribute.call(this, 'src', srcValue);
+									} else {
+										srcValue = value;
+									}
+								},
+								configurable: true,
+								enumerable: true
+							});
+						}
+
+						if (tagName.toLowerCase() === 'link') {
+							const rawSetAttribute = el.setAttribute;
+							const rawGetAttribute = el.getAttribute;
+							let hrefValue = '';
+							
+							el.setAttribute = function (name, value) {
+								if (name === 'href' && typeof value === 'string') {
+									value = z_proxyCdnUrl(value);
+									hrefValue = value;
+								}
+								return rawSetAttribute.call(this, name, value);
+							};
+
+							Object.defineProperty(el, 'href', {
+								get: function() {
+									return hrefValue || rawGetAttribute.call(this, 'href') || '';
+								},
+								set: function(value) {
+									if (typeof value === 'string') {
+										hrefValue = z_proxyCdnUrl(value);
+										rawSetAttribute.call(this, 'href', hrefValue);
+									} else {
+										hrefValue = value;
+									}
+								},
+								configurable: true,
+								enumerable: true
+							});
+						}
+
+						return el;
+					};
+
+					const Z_OriginalXMLHttpRequest = window.XMLHttpRequest;
+					window.XMLHttpRequest = function (...args) {
+						const xhr = new Z_OriginalXMLHttpRequest(...args);
+						const rawOpen = xhr.open;
+
+						xhr.open = function (method, url, ...rest) {
+							if (typeof url === 'string') {
+								const methodUpper = (method || '').toUpperCase();
+								if (methodUpper === 'GET' && z_isUrlInWhitelist(url)) {
+									url = z_proxyCdnUrl(url);
+								}
+							}
+							return rawOpen.call(this, method, url, ...rest);
+						};
+
+						return xhr;
+					};
+
+					window.XMLHttpRequest.prototype = Z_OriginalXMLHttpRequest.prototype;
+					Object.setPrototypeOf(window.XMLHttpRequest, Z_OriginalXMLHttpRequest);
+
+					const z_originalFetch = window.fetch;
+					window.fetch = async function (...args) {
+						if (args.length > 0) {
+							let url = '';
+							let method = 'GET';
+							
+							if (typeof args[0] === 'string') {
+								url = args[0];
+								if (args[1] && args[1].method) {
+									method = args[1].method.toUpperCase();
+								}
+								if (method === 'GET' && z_isUrlInWhitelist(url)) {
+									args[0] = z_proxyCdnUrl(url);
+								}
+							} else if (args[0] instanceof Request) {
+								const originalUrl = args[0].url;
+								method = (args[0].method || 'GET').toUpperCase();
+								if (method === 'GET' && z_isUrlInWhitelist(originalUrl)) {
+									const proxiedUrl = z_proxyCdnUrl(originalUrl);
+									if (proxiedUrl !== originalUrl) {
+										args[0] = new Request(proxiedUrl, args[0]);
+									}
+								}
+							}
+						}
+						return z_originalFetch.apply(this, args);
+					};
+				</script>
+			</head>
+			<body>
+				
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Buffett → 2026</title>
+    <link rel="preconnect" href="https://artifacts-cdn.chatglm.site/https://fonts.googleapis.com">
+    <link href="https://artifacts-cdn.chatglm.site/https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Playfair+Display:wght@600;700;800&amp;display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #FAF8F5;
+            --bg-sub: #F3EFE9;
+            --card: #FFFFFF;
+            --text: #1A1714;
+            --text-sec: #5C5347;
+            --text-muted: #9B9185;
+            --gold: #B8860B;
+            --gold-light: #D4A84B;
+            --gold-pale: rgba(184,134,11,0.08);
+            --gold-border: rgba(184,134,11,0.2);
+            --border: #E8E2DA;
+            --shadow: 0 2px 24px rgba(100,80,40,0.06);
+            --shadow-card: 0 4px 32px rgba(100,80,40,0.07), 0 1px 3px rgba(100,80,40,0.04);
+            --progress-bg: #E8E2DA;
+            --progress-fill: #B8860B;
+            --nav-bg: #1A1714;
+            --nav-text: #FAF8F5;
+            --cta-bg: #B8860B;
+            --cta-text: #FFFFFF;
+            --cta-border: transparent;
+            --dot: #D5CEC4;
+            --dot-active: #B8860B;
+            --label-line: rgba(184,134,11,0.15);
+            --original-line: #D5CEC4;
+            --take-line: #D5CEC4;
+            --font-display: 'Playfair Display', Georgia, serif;
+            --font-body: 'Inter', -apple-system, sans-serif;
+            --glow-card: none;
+            --heart-color: #D5CEC4;
+            --heart-active: #C0392B;
+            --toast-bg: #1A1714;
+            --toast-text: #FAF8F5;
+        }
+
+        body.night {
+            --bg: #0B1623;
+            --bg-sub: #0F1D30;
+            --card: #132238;
+            --text: #E8DFD0;
+            --text-sec: #B8AE9E;
+            --text-muted: #7A7060;
+            --gold: #C9A96E;
+            --gold-light: #E0C992;
+            --gold-pale: rgba(201,169,110,0.07);
+            --gold-border: rgba(201,169,110,0.18);
+            --border: #1C3050;
+            --shadow: 0 2px 24px rgba(0,0,0,0.2);
+            --shadow-card: 0 4px 32px rgba(0,0,0,0.3), 0 0 60px rgba(201,169,110,0.04);
+            --progress-bg: #1C3050;
+            --progress-fill: #C9A96E;
+            --nav-bg: transparent;
+            --nav-text: #C9A96E;
+            --cta-bg: transparent;
+            --cta-text: #C9A96E;
+            --cta-border: #C9A96E;
+            --dot: #1C3050;
+            --dot-active: #C9A96E;
+            --label-line: rgba(201,169,110,0.12);
+            --original-line: rgba(201,169,110,0.25);
+            --take-line: rgba(201,169,110,0.15);
+            --glow-card: inset 0 1px 0 rgba(201,169,110,0.08);
+            --heart-color: #1C3050;
+            --heart-active: #E74C3C;
+            --toast-bg: #C9A96E;
+            --toast-text: #0B1623;
+        }
+
+        body {
+            font-family: var(--font-body);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            max-width: 520px;
+            margin: 0 auto;
+            padding: 0 0 48px 0;
+            transition: background 0.5s, color 0.4s;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body::-webkit-scrollbar { display: none; }
+        body { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* === АВТОР === */
+        .author {
+            text-align: center;
+            padding: 26px 20px 0;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--gold);
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            transition: color 0.4s;
+        }
+
+        /* === ЗАГОЛОВОК === */
+        .header { text-align: center; padding: 14px 20px 0; }
+
+        .header h1 {
+            font-family: var(--font-display);
+            font-size: 26px;
+            font-weight: 800;
+            line-height: 1.2;
+            color: var(--text);
+            transition: color 0.4s;
+        }
+
+        .header h1 .arrow {
+            color: var(--gold);
+            transition: color 0.4s;
+            display: inline-block;
+            margin: 0 2px;
+        }
+
+        .header .tagline {
+            margin-top: 8px;
+            font-size: 13px;
+            color: var(--text-muted);
+            font-weight: 400;
+            transition: color 0.4s;
+        }
+
+        /* === УПРАВЛЕНИЕ === */
+        .controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 16px 20px 0;
+        }
+
+        .ctrl-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: 1.5px solid var(--border);
+            background: var(--card);
+            color: var(--text-muted);
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.25s;
+            font-family: inherit;
+            flex-shrink: 0;
+        }
+
+        .ctrl-btn:active { transform: scale(0.9); }
+
+        .ctrl-btn.active-sound {
+            color: var(--gold);
+            border-color: var(--gold-border);
+            background: var(--gold-pale);
+        }
+
+        .theme-group {
+            display: flex;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1.5px solid var(--border);
+            transition: border-color 0.4s;
+        }
+
+        .theme-btn {
+            padding: 7px 16px;
+            font-size: 11.5px;
+            font-weight: 600;
+            font-family: inherit;
+            border: none;
+            background: var(--card);
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.25s;
+            letter-spacing: 0.3px;
+        }
+
+        .theme-btn.active {
+            background: var(--gold);
+            color: #fff;
+        }
+
+        .theme-btn:first-child { border-right: 1px solid var(--border); }
+
+        /* === ПРОГРЕСС === */
+        .progress-wrap { padding: 16px 20px 0; }
+
+        .progress-bar {
+            width: 100%;
+            height: 2px;
+            background: var(--progress-bg);
+            border-radius: 1px;
+            overflow: hidden;
+            transition: background 0.4s;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--progress-fill);
+            border-radius: 1px;
+            transition: width 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        /* === СЧЁТЧИК + СЕРДЕЦЕ === */
+        .top-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 20px 0;
+        }
+
+        .counter {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            transition: color 0.4s;
+        }
+
+        .heart-btn {
+            background: none;
+            border: none;
+            font-size: 20px;
+            cursor: pointer;
+            color: var(--heart-color);
+            transition: color 0.25s, transform 0.25s;
+            padding: 4px;
+            line-height: 1;
+        }
+
+        .heart-btn:active { transform: scale(0.85); }
+        .heart-btn.fav { color: var(--heart-active); }
+
+        @keyframes heartPop {
+            0% { transform: scale(1); }
+            30% { transform: scale(1.35); }
+            60% { transform: scale(0.95); }
+            100% { transform: scale(1); }
+        }
+        .heart-btn.pop { animation: heartPop 0.4s ease; }
+
+        /* === КАРТОЧКА === */
+        .card-wrap { padding: 10px 16px 0; }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px 20px 22px;
+            box-shadow: var(--shadow-card);
+            transition: background 0.4s, border-color 0.4s, box-shadow 0.4s;
+            position: relative;
+        }
+
+        body.night .card { box-shadow: var(--shadow-card); }
+
+        .card::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 16px;
+            pointer-events: none;
+            background: var(--glow-card);
+            transition: background 0.4s;
+        }
+
+        .card > * { position: relative; z-index: 1; }
+
+        .card.animating {
+            animation: cardIn 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
+        }
+
+        @keyframes cardIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* === БЛОКИ ЦИТАТ === */
+        .quote-block { margin-bottom: 18px; }
+        .quote-block:last-child { margin-bottom: 0; }
+
+        .quote-label {
+            font-size: 10.5px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            margin-bottom: 7px;
+            color: var(--gold);
+            transition: color 0.4s;
+        }
+
+        .quote-body {
+            font-size: 14.5px;
+            line-height: 1.65;
+            color: var(--text-sec);
+            transition: color 0.4s;
+        }
+
+        .quote-body.original {
+            font-style: italic;
+            border-left: 2px solid var(--original-line);
+            padding-left: 14px;
+            transition: border-color 0.4s;
+        }
+
+        .quote-body.takeaway {
+            font-size: 13px;
+            border-left: 2px solid var(--take-line);
+            padding-left: 14px;
+            color: var(--text-muted);
+            transition: border-color 0.4s, color 0.4s;
+        }
+
+        /* === ТОЧКИ === */
+        .dots {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 5px;
+            padding: 14px 20px 0;
+            flex-wrap: wrap;
+        }
+
+        .dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--dot);
+            transition: background 0.3s, transform 0.3s;
+            cursor: pointer;
+        }
+
+        .dot.active {
+            background: var(--dot-active);
+            transform: scale(1.5);
+        }
+
+        body.night .dot.active {
+            box-shadow: 0 0 8px rgba(201,169,110,0.4);
+        }
+
+        /* === НАВИГАЦИЯ === */
+        .nav-row {
+            display: flex;
+            gap: 10px;
+            padding: 12px 16px 0;
+        }
+
+        .nav-btn {
+            flex: 1;
+            padding: 13px 10px;
+            font-size: 13.5px;
+            font-weight: 600;
+            font-family: inherit;
+            border: none;
+            border-radius: 12px;
+            background: var(--nav-bg);
+            color: var(--nav-text);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        body.night .nav-btn {
+            border: 1.5px solid var(--gold-border);
+        }
+
+        .nav-btn:active { transform: scale(0.96); opacity: 0.85; }
+
+        .random-btn {
+            width: 48px;
+            flex: none;
+            padding: 0;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* === ПОДЕЛИТЬСЯ === */
+        .share-wrap { padding: 10px 16px 0; }
+
+        .share-btn {
+            width: 100%;
+            padding: 11px;
+            font-size: 12.5px;
+            font-weight: 600;
+            font-family: inherit;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            background: transparent;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.25s;
+            letter-spacing: 0.3px;
+        }
+
+        .share-btn:active { transform: scale(0.97); background: var(--gold-pale); }
+
+        /* === CTA === */
+        .cta-wrap { padding: 14px 16px 0; }
+
+        .cta-link {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            padding: 15px 16px;
+            font-size: 14px;
+            font-weight: 700;
+            font-family: inherit;
+            text-decoration: none;
+            border-radius: 12px;
+            background: var(--cta-bg);
+            color: var(--cta-text);
+            border: 2px solid var(--cta-border);
+            transition: all 0.25s;
+            letter-spacing: 0.2px;
+        }
+
+        .cta-link:active { transform: scale(0.97); opacity: 0.9; }
+
+        /* === КАНАЛ === */
+        .channel-wrap { padding: 14px 16px 0; }
+
+        .channel-link {
+            display: block;
+            text-align: center;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--gold);
+            text-decoration: none;
+            transition: opacity 0.2s;
+            letter-spacing: 0.3px;
+        }
+
+        .channel-link:active { opacity: 0.7; }
+
+        /* === FOOTER === */
+        .footer {
+            padding: 16px 20px 0;
+            text-align: center;
+            font-size: 11px;
+            line-height: 1.6;
+            color: var(--text-muted);
+            font-style: italic;
+        }
+
+        .author-bottom {
+            text-align: center;
+            padding: 18px 20px 0;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--gold);
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            transition: color 0.4s;
+        }
+
+        /* === ТОСТ === */
+        .toast {
+            position: fixed;
+            bottom: 32px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: var(--toast-bg);
+            color: var(--toast-text);
+            padding: 10px 22px;
+            border-radius: 10px;
+            font-size: 12.5px;
+            font-weight: 600;
+            font-family: inherit;
+            z-index: 999;
+            opacity: 0;
+            transition: transform 0.35s cubic-bezier(0.22, 0.61, 0.36, 1), opacity 0.35s;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* === МИКРО-АНИМАЦИИ === */
+        @keyframes subtlePulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .gold-dot {
+            display: inline-block;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background: var(--gold);
+            margin: 0 8px;
+            vertical-align: middle;
+            animation: subtlePulse 3s ease-in-out infinite;
+        }
+
+        @media (max-width: 380px) {
+            .header h1 { font-size: 22px; }
+            .quote-body { font-size: 13.5px; }
+            .card { padding: 20px 16px 18px; }
+            .theme-btn { padding: 7px 12px; font-size: 11px; }
+        }
+    </style>
+
+
+
+    <div class="author">Юлия Загумённова <span class="gold-dot"></span> AI и финансы</div>
+
+    <header class="header">
+        <h1>Buffett <span class="arrow">→</span> 2026</h1>
+        <p class="tagline">AI-перевод инвестиционной мудрости</p>
+    </header>
+
+    <div class="controls">
+        <button type="button" class="ctrl-btn" id="btnSound" title="Звук">🔇</button>
+        <div class="theme-group">
+            <button type="button" class="theme-btn active" id="btnDay">Дневной</button>
+            <button type="button" class="theme-btn" id="btnNight">Ночной</button>
+        </div>
+        <button type="button" class="ctrl-btn" id="btnFavList" title="Избранное">♡</button>
+    </div>
+
+    <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width: 3.33333%;"></div></div>
+    </div>
+
+    <div class="top-bar">
+        <div class="counter" id="counter">Цитата 1 из 30</div>
+        <button type="button" class="heart-btn" id="btnHeart" title="В избранное">🤍</button>
+    </div>
+
+    <div class="card-wrap">
+        <div class="card animating" id="card">
+            <div class="quote-block">
+                <div class="quote-label">📜 Оригинал</div>
+                <div class="quote-body original" id="qOriginal">«Our favorite holding period is forever.» (1996)</div>
+            </div>
+            <div class="quote-block">
+                <div class="quote-label">🤖 AI-перевод</div>
+                <div class="quote-body" id="qAi">«Наша любимая стратегия — фармить RWA-агентов до энтропии сети. Но держим ногу на кнопке дельта-нейтральности.»</div>
+            </div>
+            <div class="quote-block">
+                <div class="quote-label">✍️ Тейк</div>
+                <div class="quote-body takeaway" id="qTake">AI убрал романтику, добавил риск-менеджмент. Вечность теперь измеряется в циклах ликвидности.</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="dots" id="dots"><span class="dot active" data-i="0"></span><span class="dot" data-i="1"></span><span class="dot" data-i="2"></span><span class="dot" data-i="3"></span><span class="dot" data-i="4"></span><span class="dot" data-i="5"></span><span class="dot" data-i="6"></span><span class="dot" data-i="7"></span><span class="dot" data-i="8"></span><span class="dot" data-i="9"></span><span class="dot" data-i="10"></span><span class="dot" data-i="11"></span><span class="dot" data-i="12"></span><span class="dot" data-i="13"></span><span class="dot" data-i="14"></span><span class="dot" data-i="15"></span><span class="dot" data-i="16"></span><span class="dot" data-i="17"></span><span class="dot" data-i="18"></span><span class="dot" data-i="19"></span><span class="dot" data-i="20"></span><span class="dot" data-i="21"></span><span class="dot" data-i="22"></span><span class="dot" data-i="23"></span><span class="dot" data-i="24"></span><span class="dot" data-i="25"></span><span class="dot" data-i="26"></span><span class="dot" data-i="27"></span><span class="dot" data-i="28"></span><span class="dot" data-i="29"></span></div>
+
+    <nav class="nav-row">
+        <button type="button" class="nav-btn" id="btnPrev">← Пред.</button>
+        <button type="button" class="nav-btn random-btn" id="btnRandom" title="Случайная">🎲</button>
+        <button type="button" class="nav-btn" id="btnNext">След. →</button>
+    </nav>
+
+    <div class="share-wrap">
+        <button type="button" class="share-btn" id="btnShare">📋 Скопировать цитату</button>
+    </div>
+
+    <div class="cta-wrap">
+        <a href="https://t.me/YZagumennova" class="cta-link">🔥 Получить полный архив — 100 цитат + AI-бот</a>
+    </div>
+
+    <div class="channel-wrap">
+        <a href="https://t.me/julia_finance_ai" class="channel-link">Телеграм-канал Julia Finance AI →</a>
+    </div>
+
+    <footer class="footer">
+        📦 Демо-версия. В полный архив входят 100 цитат + AI-бот для перевода любой вашей цитаты. Запросить в личные сообщения.
+    </footer>
+
+    <div class="author-bottom">Юлия Загумённова <span class="gold-dot"></span> AI и финансы</div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+    (function() {
+        "use strict";
+
+        /* ====== ЦИТАТЫ ====== */
+        var Q = [
+            { o: "\u00ABOur favorite holding period is forever.\u00BB (1996)", a: "\u00ABНаша любимая стратегия \u2014 фармить RWA-агентов до энтропии сети. Но держим ногу на кнопке дельта-нейтральности.\u00BB", t: "AI убрал романтику, добавил риск-менеджмент. Вечность теперь измеряется в циклах ликвидности." },
+            { o: "\u00ABBe fearful when others are greedy, and greedy when others are fearful.\u00BB (1978)", a: "\u00ABExit liquidity для памп-фандрайзеров, когда все обсуждают PEPE. И наращивай стейкинг, когда TVL падает на 80% и народ воет.\u00BB", t: "AI сохранил контрцикличность, добавил конкретные метрики. Главное не изменилось." },
+            { o: "\u00ABRisk comes from not knowing what you're doing.\u00BB (1989)", a: "\u00ABРиск = ты делегировал принятие решений LLM без проверки источников ликвидности.\u00BB", t: "Лучший перевод в подборке. AI указывает на слепую веру в модели." },
+            { o: "\u00ABPrice is what you pay; value is what you get.\u00BB (1990)", a: "\u00ABFDV = 1 млрд $ за токен с комьюнити из 200 ботов и вилкой на GitHub. Цена \u2014 помойка. Ценность \u2014 ноль.\u00BB", t: "AI обнажил пузыри 2026. Баффет бы одобрил." },
+            { o: "\u00ABI insist on a lot of time being spent, almost every day, to just sit and think.\u00BB (2008)", a: "\u00ABКаждый день 30 минут отключи AI-агента. Возьми лист бумаги. Почувствуй страх и жадность. Это не устарело.\u00BB", t: "Мой любимый перевод. AI рекомендует отключить AI." },
+            { o: "\u00ABDon't lose money. Rule \u21161: Don't forget rule \u21161.\u00BB (1960)", a: "\u00ABПравило 1: капитал не терять. Правило 2: не подписывать смарт-контракты на драин. Правило 3: AI не проверяет контракты за тебя.\u00BB", t: "AI добавил реальную угрозу 2026: контракты убивают капитал." },
+            { o: "\u00ABI don't look to jump over 7-foot bars: I look around for 1-foot bars I can step over.\u00BB (1984)", a: "\u00ABНе штурмуй пулы с 100 млн TVL и нимфоманскими комиссиями. Найди пару с 0,01% спредом. Твой AI должен жрать простые бары.\u00BB", t: "AI описал арбитраж. Гениально просто." },
+            { o: "\u00ABThe most important thing to do if you find yourself in a chronically leaking boat is to row in the direction of the leak.\u00BB (1980)", a: "\u00ABTVL падает 3 недели. Зачем доливать? Найди баг в пуле и меняй протокол, а не усредняй убыток.\u00BB", t: "AI против усреднения убытка. Молодец." },
+            { o: "\u0427\u0430\u0440\u043B\u0438 \u041C\u0430\u043D\u0433\u0435\u0440: \u00ABThe first rule of compounding: never interrupt it unnecessarily.\u00BB", a: "\u00ABНашёл пул с 8% APR. Не трогай его. Не снимай ради мемкоина. Агент-компаундер сам всё закрутит.\u00BB", t: "AI напомнил: движение убивает сложный процент." },
+            { o: "\u00ABNever invest in a business you cannot understand.\u00BB (1996)", a: "\u00ABНе вкладывайся в токен, если ты не сможешь объяснить своей бабушке, откуда берутся проценты за 30 секунд.\u00BB", t: "Лучший AI-тест на понятность. Сохраните этот промт." },
+            { o: "\u00ABThe stock market is a device for transferring money from the impatient to the patient.\u00BB (1980)", a: "\u00ABDeFi \u2014 это машина по переводу денег от тех, кто вышел в стейблы при -10%, к тем, кто продержался на фарминге 5 раундов.\u00BB", t: "AI не придумал ничего лучше. Значит, истина не стареет." },
+            { o: "\u00ABSomeone's sitting in the shade today because someone planted a tree a long time ago.\u00BB (1985)", a: "\u00ABТвой пассивный стейкинг сегодня \u2014 это деплой мета-агентов и холодный кошелёк три халвинга назад.\u00BB", t: "AI неплох, но «старость» он пока не умеет продавать, как Баффет." },
+            { o: "\u00ABThe most important quality for an investor is temperament, not intellect.\u00BB (1960-\u0435)", a: "\u00ABТвой IQ 150 vs умение не кликать \u00ABпродать при -5%\u00BB в панике. AI подскажет, но рычаг нажимаешь ты.\u00BB", t: "AI повторил вечную истину. Даже в 2026." },
+            { o: "\u00ABYou only find out who is swimming naked when the tide goes out.\u00BB (2001)", a: "\u00ABКогда биржа рухнула на 40% за 2 дня, AI-боты обналичили копейки. А ты залип в луз-позиции.\u00BB", t: "AI жесток. И точен." },
+            { o: "\u00ABIt's easier to stay out of trouble than to get out of trouble.\u00BB (1998)", a: "\u00ABНе суйся в пул с негарантированной доходностью 300% APY. Выйти оттуда поможет только аирдроп следующего цикла.\u00BB", t: "AI предсказуем. Но полезно." },
+            { o: "\u00ABThe difference between successful people and really successful people is that really successful people say no to almost everything.\u00BB (1990-\u0435)", a: "\u00ABТвой дашборд пилит 12 сигналов в час. Твоя задача \u2014 отфильтровать 11. Скажи \u00ABнет\u00BB остальным агентам.\u00BB", t: "AI добавил боль внимания. Точка." },
+            { o: "\u00ABYou don't need to be a rocket scientist. Investing is not a game where the guy with the 160 IQ beats the guy with 130 IQ.\u00BB (1990-\u0435)", a: "\u00ABДля стейкинга не нужен PhD по LLM. Тот, кто не торгует эмоционально, обыгрывает гения с 24/7 AI-сканерами.\u00BB", t: "AI подтверждает: простота выигрывает." },
+            { o: "\u00ABWe don't get paid for activity, just for being right.\u00BB (1991)", a: "\u00ABТвой бот совершил 1000 транзакций за день. По нулям. Заплатим, если угадаешь 1 движение и зафиксируешь.\u00BB", t: "AI убивает культуру трейдингового порно." },
+            { o: "\u00ABBuy into a company because you want to own it, not because you want the stock to go up.\u00BB (2007)", a: "\u00ABКупи токен, потому что веришь в их AI-агента на ближайшие 2 раунда, а не потому что ждёшь листинг на Binance.\u00BB", t: "AI учит фундаменту. Чудо." },
+            { o: "\u00ABI never attempt to make money on the stock market. I buy on the assumption that they could close the market the next day.\u00BB (1994)", a: "\u00ABКупил токен \u2014 представь, что биржа сломалась на 5 лет. Если страшно \u2014 не бери.\u00BB", t: "AI сохранил консерватизм. Баффет бы не придрался." },
+            { o: "\u00ABIn the business world, the rearview mirror is always clearer than the windshield.\u00BB (2009)", a: "\u00ABБэктест показывает 120% годовых. Живой рынок сливает 40%. AI смотрит назад. Твой взгляд \u2014 только вперёд.\u00BB", t: "AI признаёт свою слабость. Мощно." },
+            { o: "\u00ABOnly when the tide goes out do you discover who's been swimming naked.\u00BB (2001)", a: "\u00ABВерсия-ультракрипто: памп съел твой стейкинг, друг. Ты голый. Иди одевай риск-менеджмент.\u00BB", t: "Подходит для шок-контента." },
+            { o: "\u00ABYou can't make a baby in one month by getting nine women pregnant.\u00BB (1990)", a: "\u00ABНе жди, что 10 AI-агентов и 5 кошельков сделают тебя миллионером за неделю. TVL нужен трафик и время.\u00BB", t: "AI борется с магическим мышлением." },
+            { o: "\u00ABThe investor of today does not profit from yesterday's growth.\u00BB (1985)", a: "\u00ABТвой AI проспал заезд на PEPE? Поздно. Ищи следующий нарратив, пока он не попал в мемы.\u00BB", t: "AI подгоняет. Но это правда." },
+            { o: "\u00ABI will tell you how to become rich. Close the doors. Be fearful when others are greedy.\u00BB (2008)", a: "\u00ABЗакрой телеграм-каналы. Выключи сигналы AI. Купи только когда чат пишет \u00ABвсё пропало\u00BB. Повтори.\u00BB", t: "AI дал готовый алгоритм." },
+            { o: "\u00ABThe three most important words in investing are: margin of safety.\u00BB (1970)", a: "\u00ABМаржа безопасности = у тебя есть кэш в стейблах, когда AI-агент советует \u00ABвойти под 10 плечо\u00BB. Не слушай.\u00BB", t: "AI защищает от AI. Парадокс 2026." },
+            { o: "\u0427\u0430\u0440\u043B\u0438 \u041C\u0430\u043D\u0433\u0435\u0440: \u00ABSomebody once said that in looking for people to hire, you look for three qualities: integrity, intelligence, and energy...\u00BB (1990-\u0435)", a: "\u00ABВыбирая AI-агента: честность (нет дрейна), интеллект (счёт) и энергия (комсы). Если нет честности \u2014 он убьёт твой TVL.\u00BB", t: "Баффет учил про людей, AI перевёл про агентов. Идеально для 2026." },
+            { o: "\u00ABWide diversification is only required when investors do not understand what they are doing.\u00BB (1993)", a: "\u00ABЕсли твой AI-агент прогоняет 100+ стратегий бэктеста, держи 3 позиции. Нет \u2014 бери биток, эфир, стейблы и не выёбывайся.\u00BB", t: "AI перевёл высокомерие в инструкцию. Честно." },
+            { o: "\u00ABIt's far better to buy a wonderful company at a fair price than a fair company at a wonderful price.\u00BB (1989)", a: "\u00ABЛучше залочить токен с живой экономикой и реальным аудитом по справедливой FDV, чем фармить говно-коин с -40% impermanent loss.\u00BB", t: "AI заменил «компанию» на «токеномику». Суть та же: не бери шлак." },
+            { o: "\u00ABWe simply attempt to be fearful when others are greedy and to be greedy only when others are fearful.\u00BB (2008)", a: "\u00ABМы просто пытаемся выходить в стейблы, когда все грузятся в биток, и заходить, когда чат пишет \u00ABвсё пропало\u00BB. Баффет не меняется.\u00BB", t: "Классика, которую не может переписать даже AI. Вечные циклы." }
+        ];
+
+        var TOTAL = Q.length;
+        var STORAGE_KEY = 'buffett2026_state';
+        var FAV_KEY = 'buffett2026_favs';
+
+        /* ====== СОСТОЯНИЕ ====== */
+        var state = loadState();
+        var idx = state.idx || 0;
+        var soundOn = state.sound !== undefined ? state.sound : false;
+        var favs = loadFavs();
+        var audioCtx = null;
+
+        /* ====== DOM ====== */
+        var card = document.getElementById('card');
+        var qOriginal = document.getElementById('qOriginal');
+        var qAi = document.getElementById('qAi');
+        var qTake = document.getElementById('qTake');
+        var counterEl = document.getElementById('counter');
+        var progressFill = document.getElementById('progressFill');
+        var dotsWrap = document.getElementById('dots');
+        var btnPrev = document.getElementById('btnPrev');
+        var btnNext = document.getElementById('btnNext');
+        var btnRandom = document.getElementById('btnRandom');
+        var btnHeart = document.getElementById('btnHeart');
+        var btnSound = document.getElementById('btnSound');
+        var btnShare = document.getElementById('btnShare');
+        var btnDay = document.getElementById('btnDay');
+        var btnNight = document.getElementById('btnNight');
+        var btnFavList = document.getElementById('btnFavList');
+        var toastEl = document.getElementById('toast');
+
+        /* ====== ТОЧКИ ====== */
+        for (var i = 0; i < TOTAL; i++) {
+            var d = document.createElement('span');
+            d.className = 'dot' + (i === idx ? ' active' : '');
+            d.setAttribute('data-i', i);
+            dotsWrap.appendChild(d);
+        }
+
+        /* ====== ТЕМА ====== */
+        if (state.theme === 'night') {
+            document.body.classList.add('night');
+            btnDay.classList.remove('active');
+            btnNight.classList.add('active');
+        }
+
+        /* ====== ЗВУК ====== */
+        btnSound.textContent = soundOn ? '🔊' : '🔇';
+        if (soundOn) btnSound.classList.add('active-sound');
+
+        function playCoin() {
+            if (!soundOn) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                var now = audioCtx.currentTime;
+
+                /* Первый тон — высокая нота */
+                var osc1 = audioCtx.createOscillator();
+                var gain1 = audioCtx.createGain();
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(2800, now);
+                osc1.frequency.exponentialRampToValueAtTime(1800, now + 0.12);
+                gain1.gain.setValueAtTime(0.15, now);
+                gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                osc1.connect(gain1);
+                gain1.connect(audioCtx.destination);
+                osc1.start(now);
+                osc1.stop(now + 0.2);
+
+                /* Второй тон — «блинг» */
+                var osc2 = audioCtx.createOscillator();
+                var gain2 = audioCtx.createGain();
+                osc2.type = 'sine';
+                osc2.frequency.setValueAtTime(4200, now + 0.06);
+                osc2.frequency.exponentialRampToValueAtTime(3200, now + 0.25);
+                gain2.gain.setValueAtTime(0.1, now + 0.06);
+                gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                osc2.connect(gain2);
+                gain2.connect(audioCtx.destination);
+                osc2.start(now + 0.06);
+                osc2.stop(now + 0.36);
+            } catch(e) { /* тихо игнорируем */ }
+        }
+
+        /* ====== ТОСТ ====== */
+        var toastTimer = null;
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(function() {
+                toastEl.classList.remove('show');
+            }, 2000);
+        }
+
+        /* ====== ИЗБРАННОЕ ====== */
+        function isFav(index) { return favs.indexOf(index) !== -1; }
+
+        function toggleFav() {
+            var pos = favs.indexOf(idx);
+            if (pos === -1) {
+                favs.push(idx);
+                btnHeart.textContent = '❤️';
+                btnHeart.classList.add('fav');
+                showToast('Добавлено в избранное');
+            } else {
+                favs.splice(pos, 1);
+                btnHeart.textContent = '🤍';
+                btnHeart.classList.remove('fav');
+                showToast('Убрано из избранного');
+            }
+            btnHeart.classList.remove('pop');
+            void btnHeart.offsetWidth;
+            btnHeart.classList.add('pop');
+            saveFavs();
+        }
+
+        function updateHeart() {
+            if (isFav(idx)) {
+                btnHeart.textContent = '❤️';
+                btnHeart.classList.add('fav');
+            } else {
+                btnHeart.textContent = '🤍';
+                btnHeart.classList.remove('fav');
+            }
+        }
+
+        /* ====== ОТРИСОВКА ====== */
+        function render() {
+            var q = Q[idx];
+
+            card.classList.remove('animating');
+            void card.offsetWidth;
+            card.classList.add('animating');
+
+            qOriginal.textContent = q.o;
+            qAi.textContent = q.a;
+            qTake.textContent = q.t;
+            counterEl.textContent = '\u0426\u0438\u0442\u0430\u0442\u0430 ' + (idx + 1) + ' \u0438\u0437 ' + TOTAL;
+            progressFill.style.width = ((idx + 1) / TOTAL * 100) + '%';
+
+            var dots = dotsWrap.children;
+            for (var j = 0; j < dots.length; j++) {
+                dots[j].classList.toggle('active', j === idx);
+            }
+
+            var activeDot = dots[idx];
+            if (activeDot) activeDot.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+
+            updateHeart();
+            saveState();
+        }
+
+        function goNext() { playCoin(); idx = (idx + 1) % TOTAL; render(); }
+        function goPrev() { playCoin(); idx = (idx - 1 + TOTAL) % TOTAL; render(); }
+        function goTo(i) { playCoin(); idx = i; render(); }
+        function goRandom() {
+            var next;
+            if (TOTAL <= 1) { next = 0; }
+            else {
+                do { next = Math.floor(Math.random() * TOTAL); } while (next === idx);
+            }
+            playCoin();
+            idx = next;
+            render();
+        }
+
+        /* ====== ПОДЕЛИТЬСЯ ====== */
+        function shareQuote() {
+            var q = Q[idx];
+            var text = '\uD83D\uDCDC ' + q.o + '\n\n\uD83E\uDD16 ' + q.a + '\n\n\u270D\uFE0F ' + q.t + '\n\n\u2014 Buffett \u2192 2026 | @julia_finance_ai';
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(function() {
+                    showToast('Цитата скопирована');
+                }).catch(function() {
+                    fallbackCopy(text);
+                });
+            } else {
+                fallbackCopy(text);
+            }
+        }
+
+        function fallbackCopy(text) {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); showToast('Цитата скопирована'); }
+            catch(e) { showToast('Не удалось скопировать'); }
+            document.body.removeChild(ta);
+        }
+
+        /* === ПРОСМОТР ИЗБРАННОГО === */
+        function showFavs() {
+            if (favs.length === 0) {
+                showToast('Пока нет избранных цитат');
+                return;
+            }
+            /* Переключаемся на первую избранную или циклим */
+            var currentFavPos = favs.indexOf(idx);
+            var nextFavPos;
+            if (currentFavPos === -1 || currentFavPos >= favs.length - 1) {
+                nextFavPos = 0;
+            } else {
+                nextFavPos = currentFavPos + 1;
+            }
+            playCoin();
+            idx = favs[nextFavPos];
+            render();
+            showToast('Избранное ' + (nextFavPos + 1) + '/' + favs.length);
+        }
+
+        /* ====== СОБЫТИЯ ====== */
+        btnNext.addEventListener('click', goNext);
+        btnPrev.addEventListener('click', goPrev);
+        btnRandom.addEventListener('click', goRandom);
+        btnHeart.addEventListener('click', toggleFav);
+        btnShare.addEventListener('click', shareQuote);
+        btnFavList.addEventListener('click', showFavs);
+
+        btnSound.addEventListener('click', function() {
+            soundOn = !soundOn;
+            btnSound.textContent = soundOn ? '🔊' : '🔇';
+            btnSound.classList.toggle('active-sound', soundOn);
+            if (soundOn) playCoin();
+            saveState();
+        });
+
+        dotsWrap.addEventListener('click', function(e) {
+            var dot = e.target.closest('.dot');
+            if (dot) goTo(parseInt(dot.getAttribute('data-i'), 10));
+        });
+
+        btnDay.addEventListener('click', function() {
+            document.body.classList.remove('night');
+            btnDay.classList.add('active');
+            btnNight.classList.remove('active');
+            state.theme = 'day';
+            saveState();
+        });
+
+        btnNight.addEventListener('click', function() {
+            document.body.classList.add('night');
+            btnNight.classList.add('active');
+            btnDay.classList.remove('active');
+            state.theme = 'night';
+            saveState();
+        });
+
+        /* Клавиатура */
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'ArrowRight') goNext();
+            if (e.key === 'ArrowLeft') goPrev();
+            if (e.key === 'r' || e.key === 'R' || e.key === 'к' || e.key === 'К') goRandom();
+            if (e.key === 'f' || e.key === 'F' || e.key === 'а' || e.key === 'А') toggleFav();
+        });
+
+        /* Свайпы */
+        var tx = 0, ty = 0, tt = 0;
+        document.addEventListener('touchstart', function(e) {
+            tx = e.changedTouches[0].clientX;
+            ty = e.changedTouches[0].clientY;
+            tt = Date.now();
+        }, { passive: true });
+
+        document.addEventListener('touchend', function(e) {
+            var dx = e.changedTouches[0].clientX - tx;
+            var dy = e.changedTouches[0].clientY - ty;
+            var dt = Date.now() - tt;
+            if (dt < 400 && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+                if (dx < 0) goNext(); else goPrev();
+            }
+        }, { passive: true });
+
+        /* ====== STORAGE ====== */
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    idx: idx,
+                    theme: document.body.classList.contains('night') ? 'night' : 'day',
+                    sound: soundOn
+                }));
+            } catch(e) {}
+        }
+
+        function loadState() {
+            try {
+                var s = localStorage.getItem(STORAGE_KEY);
+                return s ? JSON.parse(s) : {};
+            } catch(e) { return {}; }
+        }
+
+        function saveFavs() {
+            try { localStorage.setItem(FAV_KEY, JSON.stringify(favs)); } catch(e) {}
+        }
+
+        function loadFavs() {
+            try {
+                var f = localStorage.getItem(FAV_KEY);
+                return f ? JSON.parse(f) : [];
+            } catch(e) { return []; }
+        }
+
+        /* ====== INIT ====== */
+        render();
+
+    })();
+    </script>
+
+
+			
+		
+</body></html>
